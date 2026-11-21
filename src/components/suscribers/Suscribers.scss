@@ -35,11 +35,13 @@
     color: $color-text-muted;
   }
 
+  &__download {
+    margin-bottom: $space-lg;
+  }
+
   &__download-button {
-    flex-shrink: 0;
-
     padding: 0.75rem $space-lg;
-
+    width: 100%;
     border: 1px solid $color-primary;
     border-radius: $radius-md;
 
@@ -73,10 +75,9 @@
 
   &__search {
     display: grid;
-    grid-template-columns: repeat(4, 1fr) auto;
-    align-items: end;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: $space-md;
-    
+
     margin-bottom: $space-xl;
     padding: $space-lg;
 
@@ -87,10 +88,19 @@
     @include box-shadow(sm);
   }
 
+  &__filters-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: $font-size-lg;
+    font-weight: 700;
+    text-align: center
+  }
+
   &__field {
     @include flex(row, flex-start, stretch, $space-xs);
+
     &--filter {
-      flex-direction: column;
+      @include flex(column, flex-start, stretch, $space-sm);
     }
   }
 
@@ -119,86 +129,69 @@
       box-shadow: 0 0 0 3px rgba($color-primary, 0.12);
     }
   }
-  &__status{
-    @include flex(row, flex-start, stretch, $space-xs);
-    flex-wrap: wrap;
+
+  &__filter-buttons {
+    --filter-gap: 0.75rem;
+
+    grid-column: 1 / -1;
+    padding: var(--filter-gap);
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background-color: #f9fafb;
   }
-  &__statusButton {
-    flex-shrink: 0;
-    border: 1px solid #e5e7eb;
-    padding: 0.75rem 1rem;
-    border-radius: 8px;
-    background-color: #ffffff;
-    color: #111827;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
-    font-size: 1rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    transition: border-color, box-shadow 0.2s ease;
-    height: 100%;
-    text-align: center;
-    cursor: pointer;
 
-    &--all {
-      flex: 1;
-      border: 1px solid #111827;
-      color: #111827; // Color de texto para el botón "Todos"
-    }
-    &--activeAll {
-      flex: 1;
-      background-color: #111827; // Color de fondo para el botón "Todos"
-      color: #ffffff; // Color de texto para el botón "Todos"
-    }
-
-    &--up {
-      flex: 1;
-      border: 1px solid #065f46;
-      color: #065f46; // Color de texto para el botón "Arriba"
-    }
-    &--activeUp {
-      flex: 1;
-      background-color: #065f46; // Color de fondo para el botón "Arriba"
-      color: #ffffff; // Color de texto para el botón "Arriba"
-    }
-
-    &--down {
-      flex: 1;
-      border: 1px solid #991b1b;
-      color: #991b1b; // Color de texto para el botón "Caído"
-    }
-    &--activeDown {
-      flex: 1;
-      background-color: #991b1b; // Color de fondo para el botón "Caído"
-      color: #ffffff; // Color de texto para el botón "Caído"
-    }
+  &__status,
+  &__diagnostic-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--filter-gap);
   }
 
   &__diagnostic-filters {
-    grid-column: 1 / -1;
-    @include flex(row, center, stretch, $space-xs);
-    flex-wrap: wrap;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-top: var(--filter-gap);
   }
 
-  &__diagnostic-filter {
-    border-color: var(--diagnostic-color);
-    color: var(--diagnostic-color);
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
+  &__filter-button {
+    min-height: 44px;
+    padding: $space-sm;
+    border: 1px solid #aeb5bf;
+    border-radius: $radius-md;
+    background-color: #f3f4f6;
+    color: #374151;
+    font: 600 #{$font-size-sm} / 1.3 $font-base;
+    text-align: center;
+    cursor: pointer;
+
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+
+    @include hover {
+      border-color: #6b7280;
+      background-color: #e5e7eb;
+    }
 
     &[aria-pressed="true"] {
-      background-color: var(--diagnostic-color);
-      color: #ffffff;
+      border-color: var(--filter-color);
+      background-color: var(--filter-color);
+      color: $color-bg;
+
+      @include hover {
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+      }
     }
 
     &:focus-visible {
-      outline: 2px solid var(--diagnostic-color);
+      outline: 2px solid $color-primary;
       outline-offset: 2px;
     }
 
-    &--ds { --diagnostic-color: #5b21b6; }
-    &--us { --diagnostic-color: #1e40af; }
-    &--warning { --diagnostic-color: #92400e; }
-    &--danger { --diagnostic-color: #991b1b; }
+    &--all { --filter-color: #111827; }
+    &--up { --filter-color: #065f46; }
+    &--down,
+    &--danger { --filter-color: #991b1b; }
+    &--ds { --filter-color: #5b21b6; }
+    &--us { --filter-color: #1e40af; }
+    &--warning { --filter-color:rgb(216, 150, 6); }
   }
 
   &__img{
@@ -538,16 +531,18 @@
     }
   }
 
+  @include respond(lg) {
+    &__diagnostic-filters {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
   @include respond(md) {
     padding: $space-lg;
 
     &__header {
       flex-direction: column;
       align-items: stretch;
-    }
-
-    &__search {
-      grid-template-columns: 1fr 1fr;
     }
 
     &__modal-grid {
@@ -560,6 +555,11 @@
 
     &__search {
       grid-template-columns: 1fr;
+      padding: $space-md;
+    }
+
+    &__diagnostic-filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     &__search-button {

@@ -39,7 +39,7 @@ export interface Abonado {
   cmPnmSeveridad: string | null;
 }
 
-type FiltroDiagnostico = "conteoDs" | "conteoUs" | "niveles" | "firmaAmarilla" | "firmaRoja";
+type FiltroDiagnostico = "conteoDs" | "conteoUs" | "niveles" | "snrBaja" | "firmaAmarilla" | "firmaRoja";
 
 interface AbonadoFilters {
   altura: string;
@@ -71,6 +71,12 @@ const ESTADO_LABEL: Record<EstadoAbonado, string> = {
   DOWN: "Caído",
 };
 
+const FILTROS_ESTADO = [
+  { clave: "all", label: "Todos" },
+  { clave: "up", label: ESTADO_LABEL.UP },
+  { clave: "down", label: ESTADO_LABEL.DOWN },
+] as const;
+
 const formatValue = (value: string | number | null | undefined): string => {
   if (value === null || value === undefined || value === "") return "-";
   return String(value);
@@ -99,6 +105,8 @@ const formatPercentage = (value: number | null | undefined) => {
 };
 
 const tieneConteo = (valor: number | null) => Number.isFinite(valor) && valor !== 0;
+
+const tieneSnrBaja = (valor: number | null) => valor != null && Number.isFinite(valor) && valor <= 30;
 
 const severidadFirma = (abonado: Abonado) => abonado.cmPnmSeveridad?.trim().toUpperCase();
 
@@ -135,6 +143,12 @@ const FILTROS_DIAGNOSTICO: {
     label: "Niveles fuera de rango",
     color: "danger",
     coincide: (a) => distanciaLimitePotencia(a) < 0,
+  },
+  {
+    clave: "snrBaja",
+    label: "SNR baja (US / DS)",
+    color: "warning",
+    coincide: (a) => tieneSnrBaja(a.snrUs) || tieneSnrBaja(a.snrDs),
   },
   {
     clave: "firmaAmarilla",
@@ -415,7 +429,7 @@ const Suscribers: React.FC = () => {
             tienen sentido una vez que ya se consultó un nodo. */}
         {!isFetchingNodo && hayNodoConsultado && (
           <>
-            <div className="suscribers__search">
+            <div className="suscribers__download">
               <button
                 type="button"
                 className="suscribers__download-button"
@@ -424,6 +438,12 @@ const Suscribers: React.FC = () => {
               >
                 {isDownloading ? "Generando..." : "Descargar planilla (PDF)"}
               </button>
+            </div>
+
+            <section className="suscribers__search" aria-labelledby="suscribers-filters-title">
+              <h2 id="suscribers-filters-title" className="suscribers__filters-title">
+                Filtros de abonados
+              </h2>
 
               <label className="suscribers__field--filter">
                 <span className="suscribers__field-label">Altura</span>
@@ -461,26 +481,36 @@ const Suscribers: React.FC = () => {
                 />
               </label>
 
-              <div className="suscribers__status">
-                <div className={`suscribers__statusButton suscribers__statusButton--all ${filters.all ? "suscribers__statusButton--activeAll" : ""}`} onClick={()=> handleStatusFilter("all")}>Todos</div>
-                <div className={`suscribers__statusButton suscribers__statusButton--up ${filters.up ? "suscribers__statusButton--activeUp" : ""}`} onClick={()=> handleStatusFilter("up")}>Arriba</div>
-                <div className={`suscribers__statusButton suscribers__statusButton--down ${filters.down ? "suscribers__statusButton--activeDown" : ""}`} onClick={()=> handleStatusFilter("down")}>Caído</div>
-              </div>
+              <div className="suscribers__filter-buttons">
+                <div className="suscribers__status" role="group" aria-label="Filtros de estado">
+                  {FILTROS_ESTADO.map(({ clave, label }) => (
+                    <button
+                      key={clave}
+                      type="button"
+                      className={`suscribers__filter-button suscribers__filter-button--${clave}`}
+                      aria-pressed={filters[clave]}
+                      onClick={() => handleStatusFilter(clave)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
 
-              <div className="suscribers__diagnostic-filters" role="group" aria-label="Filtros de diagnóstico">
-                {FILTROS_DIAGNOSTICO.map(({ clave, label, color }) => (
-                  <button
-                    key={clave}
-                    type="button"
-                    className={`suscribers__statusButton suscribers__diagnostic-filter suscribers__diagnostic-filter--${color}`}
-                    aria-pressed={filters.diagnosticos.includes(clave)}
-                    onClick={() => toggleDiagnostico(clave)}
-                  >
-                    {label}
-                  </button>
-                ))}
+                <div className="suscribers__diagnostic-filters" role="group" aria-label="Filtros de diagnóstico">
+                  {FILTROS_DIAGNOSTICO.map(({ clave, label, color }) => (
+                    <button
+                      key={clave}
+                      type="button"
+                      className={`suscribers__filter-button suscribers__filter-button--${color}`}
+                      aria-pressed={filters.diagnosticos.includes(clave)}
+                      onClick={() => toggleDiagnostico(clave)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            </section>
 
             <label className="suscribers__description"> Se encontraron {resultados?.length} abonados</label>
 
@@ -572,7 +602,7 @@ const AbonadoCard: React.FC<AbonadoCardProps> = ({ abonado, onSelect }) => {
   ];
 
   for (const { canal, valor } of snr) {
-    if (valor != null && Number.isFinite(valor) && valor <= 30) {
+    if (tieneSnrBaja(valor)) {
       diagnosticos.push({ texto: `SNR ${canal} ${valor} dB`, tipo: "warning" });
     }
   }
