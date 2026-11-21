@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./Suscribers.scss";
 import toast from "react-hot-toast";
-import html2canvas from "html2canvas";
 import { refreshSuscribers } from "../../server/server";
 import { ResetIcon } from "../capturer/Live";
 
@@ -11,7 +10,7 @@ import { ResetIcon } from "../capturer/Live";
 
 type EstadoAbonado = "UP" | "DOWN";
 
-interface Abonado {
+export interface Abonado {
   idCliente: string;
   estado: EstadoAbonado;
   nodoCmts: string;
@@ -40,6 +39,8 @@ interface Abonado {
   cmPnmSeveridad: string | null;
 }
 
+type FiltroDiagnostico = "conteoDs" | "conteoUs" | "niveles" | "firmaAmarilla" | "firmaRoja";
+
 interface AbonadoFilters {
   altura: string;
   idCliente: string;
@@ -47,6 +48,7 @@ interface AbonadoFilters {
   all: boolean;
   up: boolean;
   down: boolean;
+  diagnosticos: FiltroDiagnostico[];
 }
 
 const EMPTY_FILTERS: AbonadoFilters = {
@@ -56,11 +58,12 @@ const EMPTY_FILTERS: AbonadoFilters = {
   all: true,
   up: false,
   down: false,
+  diagnosticos: [],
 };
 
 // =====================================================================
 // COLUMNAS — fuente única para el modal de detalle y la tabla de
-// exportación a JPG, así no hay que mantener dos listas de campos.
+// exportación a PDF, así no hay que mantener dos listas de campos.
 // =====================================================================
 
 const ESTADO_LABEL: Record<EstadoAbonado, string> = {
@@ -73,25 +76,79 @@ const formatValue = (value: string | number | null | undefined): string => {
   return String(value);
 };
 
-const formatScientific = (value: unknown) => {
-  if (value == null || value === "" || value == 0) return "-";
+const formatScientific = (value: number | null | undefined) => {
+  if (value == null || !Number.isFinite(value)) return "-";
+  if (value === 0) return "0";
 
-  const num = Number(value);
-  if (Number.isNaN(num)) return String(value);
-
-  return num
-    .toExponential(1)
-    .replace(/\.0(?=e)/, "");
+  return value.toExponential(1).replace(/\.0(?=e)/, "");
 };
 
-const formatPercentage = (value: unknown) => {
-  if (value == null || value === "" || value == 0) return "-";
+const formatPercentage = (value: number | null | undefined) => {
+  if (value == null || !Number.isFinite(value)) return "-";
 
-  const num = Number(value);
-  if (Number.isNaN(num)) return String(value);
+  const percent = value * 100;
+  const formatted = percent.toFixed(1).replace(/\.0$/, "");
+  if (percent !== 0 && Number(formatted) === 0) {
+    // Quita los ceros entre la coma y la primera cifra significativa.
+    const [mantisa] = formatScientific(percent).split("e");
+    const compacto = (Number(mantisa) / 10).toFixed(2).replace(/0$/, "");
+    return `${compacto.replace(".", ",")}%`;
+  }
 
-  return `${(num * 100).toFixed(1).replace(/\.0$/, "")}%`;
+  return `${formatted}%`;
 };
+
+const tieneConteo = (valor: number | null) => Number.isFinite(valor) && valor !== 0;
+
+const severidadFirma = (abonado: Abonado) => abonado.cmPnmSeveridad?.trim().toUpperCase();
+
+const distanciaAlLimite = (valor: number | null, minimo: number, maximo: number) => {
+  if (valor == null || !Number.isFinite(valor)) return Infinity;
+  return Math.min(valor - minimo, maximo - valor);
+};
+
+const distanciaLimitePotencia = (abonado: Abonado) => Math.min(
+  distanciaAlLimite(abonado.pwrDs, -10, 10),
+  distanciaAlLimite(abonado.pwrUs, 38, 51),
+);
+
+const FILTROS_DIAGNOSTICO: {
+  clave: FiltroDiagnostico;
+  label: string;
+  color: "ds" | "us" | "warning" | "danger";
+  coincide: (abonado: Abonado) => boolean;
+}[] = [
+  {
+    clave: "conteoDs",
+    label: "Conteo DS",
+    color: "ds",
+    coincide: (a) => tieneConteo(a.dsFecPre) || tieneConteo(a.dsFecPost),
+  },
+  {
+    clave: "conteoUs",
+    label: "Conteo US",
+    color: "us",
+    coincide: (a) => tieneConteo(a.usFecPre) || tieneConteo(a.usFecPost),
+  },
+  {
+    clave: "niveles",
+    label: "Niveles fuera de rango",
+    color: "danger",
+    coincide: (a) => distanciaLimitePotencia(a) < 0,
+  },
+  {
+    clave: "firmaAmarilla",
+    label: "Firmas amarillas",
+    color: "warning",
+    coincide: (a) => severidadFirma(a) === "AMARILLO",
+  },
+  {
+    clave: "firmaRoja",
+    label: "Firmas rojas",
+    color: "danger",
+    coincide: (a) => severidadFirma(a) === "ROJO",
+  },
+];
 
 interface AbonadoColumn {
   key: string;
@@ -118,18 +175,23 @@ const ABONADO_COLUMNS: AbonadoColumn[] = [
   { key: "pwrUsRxCmts", label: "Pwr Us RxCmts", group: "CM Power", accessor: (a) => formatValue(a.pwrUsRxCmts) },
   { key: "snrDs", label: "SNR Ds", group: "CM SNR", accessor: (a) => formatValue(a.snrDs) },
   { key: "snrUs", label: "SNR Us", group: "CM SNR", accessor: (a) => formatValue(a.snrUs) },
-  { key: "dsFecPre", label: "Ds FecPre", accessor: (a) => formatScientific(formatValue(a.dsFecPre)) },
-  { key: "dsFecPost", label: "Ds FecPost", accessor: (a) => formatScientific(formatValue(a.dsFecPost)) },
-  { key: "usFecPre", label: "Us FecPre", accessor: (a) => formatPercentage(formatValue(a.usFecPre)) },
-  { key: "usFecPost", label: "Us FecPost", accessor: (a) => formatPercentage(formatValue(a.usFecPost)) },
+  { key: "dsFecPre", label: "Ds FecPre", accessor: (a) => formatScientific(a.dsFecPre) },
+  { key: "dsFecPost", label: "Ds FecPost", accessor: (a) => formatScientific(a.dsFecPost) },
+  { key: "usFecPre", label: "Us FecPre", accessor: (a) => formatPercentage(a.usFecPre) },
+  { key: "usFecPost", label: "Us FecPost", accessor: (a) => formatPercentage(a.usFecPost) },
   { key: "mtr", label: "MTR", accessor: (a) => formatValue(a.mtr) },
   { key: "cmPnmSeveridad", label: "cmPnm.severidad", accessor: (a) => formatValue(a.cmPnmSeveridad) },
   { key: "idEdificio", label: "ID Edificio", accessor: (a) => formatValue(a.idEdificio) },
 ];
 
+const normalizarCalle = (calle: string) => calle.trim().replace(/\s+/g, " ");
+
 const ordenarAbonados = (abonados: Abonado[]): Abonado[] => {
     return [...abonados].sort((a, b) => {
-      const porCalle = a.calle.localeCompare(b.calle, "es", { sensitivity: "base", numeric: true });
+      const porCalle = normalizarCalle(a.calle).localeCompare(normalizarCalle(b.calle), "es", {
+        sensitivity: "base",
+        numeric: true,
+      });
       if (porCalle !== 0) return porCalle;
   
       const nroA = Number(a.nro);
@@ -168,6 +230,8 @@ const Suscribers: React.FC = () => {
   // Subconjunto de `abonadosNodo` luego de aplicar los filtros secundarios.
   const resultados = useMemo((): Abonado[] | null => {
     if (!abonadosNodo) return null;
+    const filtroCalle = normalizarCalle(filters.calle).toLocaleLowerCase("es");
+    const filtrosDiagnostico = FILTROS_DIAGNOSTICO.filter(({ clave }) => filters.diagnosticos.includes(clave));
   
     return abonadosNodo.filter((abonado) => {
       const matchesAltura =
@@ -179,10 +243,10 @@ const Suscribers: React.FC = () => {
         abonado.idCliente.includes(filters.idCliente.trim());
   
       const matchesCalle =
-        !filters.calle ||
-        abonado.calle.toLowerCase().includes(filters.calle.trim().toLowerCase());
+        !filtroCalle ||
+        normalizarCalle(abonado.calle).toLocaleLowerCase("es").includes(filtroCalle);
   
-        const matchesStatus =
+      const matchesStatus =
         filters.all ||
         (filters.up && String(abonado.estado).trim().toUpperCase() === "UP") ||
         (filters.down && String(abonado.estado).trim().toUpperCase() === "DOWN");
@@ -191,19 +255,33 @@ const Suscribers: React.FC = () => {
         matchesAltura &&
         matchesIdCliente &&
         matchesCalle &&
-        matchesStatus
+        matchesStatus &&
+        filtrosDiagnostico.every(({ coincide }) => coincide(abonado))
       );
     });
   }, [abonadosNodo, filters]);
 
+  const gruposPorCalle = useMemo(() => {
+    const grupos = new Map<string, { calle: string; abonados: Abonado[] }>();
+
+    for (const abonado of resultados ?? []) {
+      const calle = normalizarCalle(abonado.calle);
+      const clave = calle === "-" ? "" : calle.toLocaleLowerCase("es");
+      const grupo = grupos.get(clave);
+
+      if (grupo) {
+        grupo.abonados.push(abonado);
+      } else {
+        grupos.set(clave, { calle: clave ? calle : "Sin calle informada", abonados: [abonado] });
+      }
+    }
+
+    return Array.from(grupos.entries());
+  }, [resultados]);
+
   const [isFetchingNodo, setIsFetchingNodo] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [abonadoSeleccionado, setAbonadoSeleccionado] = useState<Abonado | null>(null);
-
-  // Tabla completa (todos los campos, todos los abonados del nodo) que
-  // se renderiza fuera de pantalla solo para poder rasterizarla a JPG.
-  const exportTableRef = useRef<HTMLDivElement>(null);
-  const [abonadosParaExportar, setAbonadosParaExportar] = useState<Abonado[]>([]);
 
   // -------------------------------------------------------------------
   // 1) Buscar el nodo -> trae TODOS los abonados de ese nodo.
@@ -252,7 +330,7 @@ const Suscribers: React.FC = () => {
 
 
   const handleFilterChange =
-    (field: keyof AbonadoFilters) =>
+    (field: "altura" | "idCliente" | "calle") =>
     (event: React.ChangeEvent<HTMLInputElement>): void => {
       setFilters((prev) => ({ ...prev, [field]: event.target.value }));
     };
@@ -265,12 +343,15 @@ const Suscribers: React.FC = () => {
       down: status === "down",
     }));
   };
-// -------------------------------------------------------------------
-  // 2) Filtrar, sobre los abonados ya traídos, por altura/calle/idCliente.
-  //    No hace falta volver a filtrar por nodo: `abonadosNodo` ya es
-  //    exclusivamente del nodo consultado.
-  // -------------------------------------------------------------------
 
+  const toggleDiagnostico = (diagnostico: FiltroDiagnostico) => {
+    setFilters((prev) => ({
+      ...prev,
+      diagnosticos: prev.diagnosticos.includes(diagnostico)
+        ? prev.diagnosticos.filter((activo) => activo !== diagnostico)
+        : [...prev.diagnosticos, diagnostico],
+    }));
+  };
   const handleDownload = async (): Promise<void> => {
     if (!abonadosNodo || !abonadosNodo.length) {
       toast.error("No hay abonados para exportar en ese nodo");
@@ -280,51 +361,18 @@ const Suscribers: React.FC = () => {
     try {
       setIsDownloading(true);
 
-      // Se carga en el estado para que React renderice la tabla oculta
-      // con estos datos antes de rasterizarla.
-      setAbonadosParaExportar(abonadosNodo);
-
-      // Esperamos el próximo frame para asegurarnos de que la tabla
-      // oculta ya se pintó con los datos nuevos antes de capturarla.
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-
-      if (!exportTableRef.current) return;
-
-      const canvas = await html2canvas(exportTableRef.current, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-      });
-
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-
-      const link = document.createElement("a");
-      link.href = dataUrl;
-      link.download = `abonados_${nodoConsultado.toUpperCase()}.jpg`;
-      link.click();
+      const { descargarPlanillaAbonados } = await import("./descargarPlanillaAbonados");
+      descargarPlanillaAbonados(
+        nodoConsultado.toUpperCase(),
+        ABONADO_COLUMNS,
+        abonadosNodo,
+      );
     } catch {
       toast.error("Error generando la planilla");
     } finally {
       setIsDownloading(false);
     }
   };
-
-  const groupedHeader = useMemo(() => {
-    // Arma la fila superior de grupos (CM Power / CM SNR) contando
-    // cuántas columnas consecutivas comparten el mismo `group`.
-    const groups: { label: string | null; span: number }[] = [];
-
-    for (const column of ABONADO_COLUMNS) {
-      const last = groups[groups.length - 1];
-
-      if (last && last.label === (column.group ?? null)) {
-        last.span += 1;
-      } else {
-        groups.push({ label: column.group ?? null, span: 1 });
-      }
-    }
-
-    return groups;
-  }, []);
 
   // Ya se hizo al menos una búsqueda de nodo (haya devuelto datos o no).
   const hayNodoConsultado = abonadosNodo !== null;
@@ -374,7 +422,7 @@ const Suscribers: React.FC = () => {
                 onClick={handleDownload}
                 disabled={isDownloading}
               >
-                {isDownloading ? "Generando..." : "Descargar planilla (JPG)"}
+                {isDownloading ? "Generando..." : "Descargar planilla (PDF)"}
               </button>
 
               <label className="suscribers__field--filter">
@@ -418,36 +466,36 @@ const Suscribers: React.FC = () => {
                 <div className={`suscribers__statusButton suscribers__statusButton--up ${filters.up ? "suscribers__statusButton--activeUp" : ""}`} onClick={()=> handleStatusFilter("up")}>Arriba</div>
                 <div className={`suscribers__statusButton suscribers__statusButton--down ${filters.down ? "suscribers__statusButton--activeDown" : ""}`} onClick={()=> handleStatusFilter("down")}>Caído</div>
               </div>
+
+              <div className="suscribers__diagnostic-filters" role="group" aria-label="Filtros de diagnóstico">
+                {FILTROS_DIAGNOSTICO.map(({ clave, label, color }) => (
+                  <button
+                    key={clave}
+                    type="button"
+                    className={`suscribers__statusButton suscribers__diagnostic-filter suscribers__diagnostic-filter--${color}`}
+                    aria-pressed={filters.diagnosticos.includes(clave)}
+                    onClick={() => toggleDiagnostico(clave)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <label className="suscribers__description"> Se encontraron {resultados?.length} abonados</label>
 
-            {resultados && resultados.length > 0 && (
-              <ul className="suscribers__results">
-                {resultados.map((abonado, index) => (
+            {gruposPorCalle.map(([clave, { calle, abonados }]) => (
+              <section key={clave} className="suscribers__street">
+                <h2 className="suscribers__street-title">{calle}</h2>
+                <ul className="suscribers__results">
+                  {abonados.map((abonado, index) => (
                     <li key={`${abonado.idCliente || "sin-id"}-${index}`}>
-                    <button
-                      type="button"
-                      className="suscribers__result-card"
-                      onClick={() => setAbonadoSeleccionado(abonado)}
-                    >
-                      <span
-                        className={`suscribers__result-status suscribers__result-status--${abonado.estado.toLowerCase()}`}
-                      />
-
-                      <span className="suscribers__result-info">
-                        <strong className="suscribers__result-cliente">
-                          {abonado.calle} {abonado.nro}
-                        </strong>
-                        <span className="suscribers__result-direccion">{abonado.direccionCompleta}</span>
-                      </span>
-
-                      <span className="suscribers__result-estado">{ESTADO_LABEL[abonado.estado]}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <AbonadoCard abonado={abonado} onSelect={setAbonadoSeleccionado} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
 
             {resultados && resultados.length === 0 && (
               <div className="suscribers__empty">
@@ -475,52 +523,92 @@ const Suscribers: React.FC = () => {
       {abonadoSeleccionado && (
         <AbonadoModal abonado={abonadoSeleccionado} onClose={() => setAbonadoSeleccionado(null)} />
       )}
-
-      {/* Tabla oculta usada solo como fuente para el html2canvas de la
-          descarga. Se posiciona fuera de la pantalla en vez de con
-          display:none porque html2canvas no puede rasterizar
-          elementos que no están en el flujo de layout. */}
-      <div className="suscribers__export-anchor" aria-hidden="true">
-        <div ref={exportTableRef} className="suscribers__export-table">
-          <table>
-            <thead>
-              <tr>
-                {groupedHeader.map((group, index) => (
-                  <th key={index} colSpan={group.span}>
-                    {group.label ?? ""}
-                  </th>
-                ))}
-              </tr>
-
-              <tr>
-                {ABONADO_COLUMNS.map((column) => (
-                  <th key={column.key}>{column.label}</th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody>
-              {abonadosParaExportar.map((abonado) => (
-                <tr key={abonado.idCliente}>
-                  {ABONADO_COLUMNS.map((column) => (
-                    <td style={{
-                      backgroundColor:
-                      column.accessor(abonado) === "VERDE"
-                          ? "green"
-                          : column.accessor(abonado) === "AMARILLO"
-                          ? "yellow"
-                          : column.accessor(abonado) === "ROJO"
-                          ? "red"
-                          : undefined,
-                    }}key={column.key}>{column.accessor(abonado)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </main>
+  );
+};
+
+const formatearConteo = (
+  pre: number | null,
+  post: number | null,
+  formatear: typeof formatScientific,
+) => {
+  const partes = [];
+  if (tieneConteo(pre)) partes.push(`Pre ${formatear(pre)}`);
+  if (tieneConteo(post)) partes.push(`Post ${formatear(post)}`);
+  return partes.join(" · ");
+};
+
+const datoDireccion = (valor: string) => {
+  const texto = String(valor ?? "").trim();
+  return texto === "-" ? "" : texto;
+};
+
+interface AbonadoCardProps {
+  abonado: Abonado;
+  onSelect: (abonado: Abonado) => void;
+}
+
+const AbonadoCard: React.FC<AbonadoCardProps> = ({ abonado, onSelect }) => {
+  const altura = datoDireccion(abonado.nro);
+  const piso = datoDireccion(abonado.piso);
+  const depto = datoDireccion(abonado.depto);
+  const conteoDs = formatearConteo(abonado.dsFecPre, abonado.dsFecPost, formatScientific);
+  const conteoUs = formatearConteo(abonado.usFecPre, abonado.usFecPost, formatPercentage);
+  const severidad = severidadFirma(abonado);
+  const diagnosticos: { texto: string; tipo: "ds" | "us" | "warning" | "danger" }[] = [];
+
+  if (conteoDs) diagnosticos.push({ texto: `Conteo DS · ${conteoDs}`, tipo: "ds" });
+  if (conteoUs) diagnosticos.push({ texto: `Conteo US · ${conteoUs}`, tipo: "us" });
+
+  if (severidad === "AMARILLO") {
+    diagnosticos.push({ texto: "Firma amarilla", tipo: "warning" });
+  } else if (severidad === "ROJO") {
+    diagnosticos.push({ texto: "Firma roja", tipo: "danger" });
+  }
+
+  const snr = [
+    { canal: "DS", valor: abonado.snrDs },
+    { canal: "US", valor: abonado.snrUs },
+  ];
+
+  for (const { canal, valor } of snr) {
+    if (valor != null && Number.isFinite(valor) && valor <= 30) {
+      diagnosticos.push({ texto: `SNR ${canal} ${valor} dB`, tipo: "warning" });
+    }
+  }
+
+  const distancia = distanciaLimitePotencia(abonado);
+
+  if (distancia < 0) {
+    diagnosticos.push({ texto: "Niveles fuera de rango", tipo: "danger" });
+  } else if (distancia <= 2) {
+    diagnosticos.push({ texto: "Niveles al límite", tipo: "warning" });
+  }
+
+  return (
+    <button type="button" className="suscribers__result-card" onClick={() => onSelect(abonado)}>
+      <span className={`suscribers__result-status suscribers__result-status--${abonado.estado.toLowerCase()}`} />
+
+      <span className="suscribers__result-info">
+        <span className="suscribers__result-direccion">
+          <strong>{altura || "Sin altura"}</strong>
+          {piso && <span>Piso {piso}</span>}
+          {depto && <span>Depto {depto}</span>}
+        </span>
+
+        {diagnosticos.length > 0 && (
+          <span className="suscribers__result-diagnostics">
+            {diagnosticos.map(({ texto, tipo }) => (
+              <span key={texto} className={`suscribers__result-pill suscribers__result-pill--${tipo}`}>
+                {texto}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+
+      <span className="suscribers__result-estado">{ESTADO_LABEL[abonado.estado]}</span>
+    </button>
   );
 };
 
@@ -532,6 +620,35 @@ interface AbonadoModalProps {
   abonado: Abonado;
   onClose: () => void;
 }
+
+const CopyNumberButton = ({ value, label }: { value: string; label: string }) => {
+  const number = formatValue(value).trim();
+  if (!number || number === "-") return null;
+
+  const copyNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(number);
+      toast.success(`${label} copiado`);
+    } catch {
+      toast.error(`No se pudo copiar el ${label.toLowerCase()}`);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="suscribers__modal-copy"
+      aria-label={`Copiar ${label.toLowerCase()}`}
+      title={`Copiar ${label.toLowerCase()}`}
+      onClick={copyNumber}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 5V4H6a2 2 0 0 0-2 2v10h1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+};
 
 const AbonadoModal: React.FC<AbonadoModalProps> = ({ abonado, onClose }) => {
   const handleOverlayClick = (event: React.MouseEvent<HTMLDivElement>): void => {
@@ -545,7 +662,10 @@ const AbonadoModal: React.FC<AbonadoModalProps> = ({ abonado, onClose }) => {
       <div className="suscribers__modal" role="dialog" aria-modal="true">
         <header className="suscribers__modal-header">
           <div>
-            <h2 className="suscribers__modal-title">{abonado.cliente}</h2>
+            <div className="suscribers__modal-copy-row">
+              <h2 className="suscribers__modal-title">{abonado.cliente}</h2>
+              <CopyNumberButton value={abonado.idCliente} label="Número de cliente" />
+            </div>
             <p className="suscribers__modal-subtitle">{abonado.direccionCompleta}</p>
           </div>
 
@@ -564,7 +684,12 @@ const AbonadoModal: React.FC<AbonadoModalProps> = ({ abonado, onClose }) => {
           ).map((column) => (
             <div key={column.key} className="suscribers__modal-item">
               <span className="suscribers__modal-item-label">{column.label}</span>
-              <strong className="suscribers__modal-item-value">{column.accessor(abonado)}</strong>
+              <div className="suscribers__modal-copy-row">
+                <strong className="suscribers__modal-item-value">{column.accessor(abonado)}</strong>
+                {column.key === "idEdificio" && (
+                  <CopyNumberButton value={abonado.idEdificio} label="Número de edificio" />
+                )}
+              </div>
             </div>
           ))}
         </div>

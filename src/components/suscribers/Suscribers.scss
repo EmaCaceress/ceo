@@ -121,6 +121,7 @@
   }
   &__status{
     @include flex(row, flex-start, stretch, $space-xs);
+    flex-wrap: wrap;
   }
   &__statusButton {
     flex-shrink: 0;
@@ -133,10 +134,10 @@
     font-size: 1rem;
     font-weight: 600;
     text-transform: uppercase;
-    outline: none !important;
     transition: border-color, box-shadow 0.2s ease;
     height: 100%;
     text-align: center;
+    cursor: pointer;
 
     &--all {
       flex: 1;
@@ -171,6 +172,35 @@
       color: #ffffff; // Color de texto para el botón "Caído"
     }
   }
+
+  &__diagnostic-filters {
+    grid-column: 1 / -1;
+    @include flex(row, center, stretch, $space-xs);
+    flex-wrap: wrap;
+  }
+
+  &__diagnostic-filter {
+    border-color: var(--diagnostic-color);
+    color: var(--diagnostic-color);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+
+    &[aria-pressed="true"] {
+      background-color: var(--diagnostic-color);
+      color: #ffffff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--diagnostic-color);
+      outline-offset: 2px;
+    }
+
+    &--ds { --diagnostic-color: #5b21b6; }
+    &--us { --diagnostic-color: #1e40af; }
+    &--warning { --diagnostic-color: #92400e; }
+    &--danger { --diagnostic-color: #991b1b; }
+  }
+
   &__img{
     scale: 1.2;
     width: 32px;
@@ -191,6 +221,17 @@
   // ---------------------------------------------------------------
   // Resultados
   // ---------------------------------------------------------------
+
+  &__street {
+    margin-top: $space-lg;
+  }
+
+  &__street-title {
+    margin: 0 0 $space-sm;
+    font-size: $font-size-lg;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
 
   &__results {
     @include flex(column, flex-start, stretch, $space-sm);
@@ -243,21 +284,56 @@
     flex: 1;
     min-width: 0;
 
-    @include flex(column, center, flex-start, 2px);
-  }
-
-  &__result-cliente {
-    font-size: $font-size-sm;
-    font-weight: 700;
+    @include flex(column, center, flex-start, $space-xs);
   }
 
   &__result-direccion {
-    font-size: $font-size-xs;
-    color: $color-text-muted;
+    @include flex(row, flex-start, baseline, $space-xs $space-sm);
 
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex-wrap: wrap;
+    font-size: $font-size-sm;
+    color: $color-text-muted;
+    overflow-wrap: anywhere;
+
+    strong {
+      color: $color-text;
+    }
+  }
+
+  &__result-diagnostics {
+    @include flex(row, flex-start, center, $space-xs);
+
+    flex-wrap: wrap;
+  }
+
+  &__result-pill {
+    padding: $space-xs $space-sm;
+    border-radius: $radius-full;
+    background-color: $color-bg-soft;
+    color: $color-text;
+    font-size: $font-size-xs;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    &--ds {
+      background-color: #ede9fe;
+      color: #5b21b6;
+    }
+
+    &--us {
+      background-color: #dbeafe;
+      color: #1e40af;
+    }
+
+    &--warning {
+      background-color: #fef3c7;
+      color: #92400e;
+    }
+
+    &--danger {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
   }
 
   &__result-estado {
@@ -436,37 +512,29 @@
     color: $color-primary;
   }
 
-  // ---------------------------------------------------------------
-  // Tabla oculta para exportar a JPG (html2canvas)
-  // ---------------------------------------------------------------
-
-  &__export-anchor {
-    position: fixed;
-    top: -9999px;
-    left: -9999px;
+  &__modal-copy-row {
+    @include flex(row, flex-start, center, $space-xs);
   }
 
-  &__export-table {
-    padding: $space-lg;
-    background-color: $color-bg;
+  &__modal-copy {
+    @include flex(row, center, center);
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: $radius-sm;
+    background-color: transparent;
+    color: $color-primary;
+    cursor: pointer;
 
-    table {
-      border-collapse: collapse;
-    }
-
-    th,
-    td {
-      padding: $space-xs $space-sm;
-      border: 1px solid $color-border;
-
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    thead th {
+    @include hover {
       background-color: $color-bg-soft;
-      color: $color-primary;
-      font-weight: 700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
     }
   }
 
@@ -497,6 +565,11 @@
     &__search-button {
       padding: 0.75rem 1rem;
       width: 60px;
+    }
+
+    &__result-card {
+      gap: $space-sm;
+      padding-inline: $space-sm;
     }
   }
 }
