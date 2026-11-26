@@ -85,10 +85,12 @@ export function descargarPlanillaAbonados(
         }
         case "dsFecPre":
         case "dsFecPost":
+          if (abonado[key] === 0) cell.text = [""];
           cell.styles.textColor = colorConteoDs(abonado[key]);
           break;
         case "usFecPre":
         case "usFecPost":
+          if (abonado[key] === 0) cell.text = [""];
           cell.styles.textColor = colorConteoUs(abonado[key]);
           break;
         case "cmPnmSeveridad": {

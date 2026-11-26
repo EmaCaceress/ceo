@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { decodeHeatmap } from "../components/capturer/heatmapDecoder";
 import type { DecodedHeatmap } from "../components/capturer/heatmapDecoder";
 
-const server_url : string = import.meta.env.VITE_SERVER || "http://localhost:4000";  // 
+const server_url : string =  "http://localhost:4000";  // import.meta.env.VITE_SERVER ||
 
 function validatedMonitoringOutput(response: Response, message: string, data: unknown) {
     if (response.status === 409 && data && typeof data === "object" && "error" in data && typeof data.error === "string") {
