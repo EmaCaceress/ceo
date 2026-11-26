@@ -321,7 +321,9 @@ const Suscribers: React.FC = () => {
     try {
       setIsFetchingNodo(true);
 
-      const data = ordenarAbonados(await refreshSuscribers({ nodo }));
+      const response = await refreshSuscribers({ nodo });
+      if (!response) return;
+      const data = ordenarAbonados(response);
 
       setAbonadosNodo(data);
       setNodoConsultado(nodo);

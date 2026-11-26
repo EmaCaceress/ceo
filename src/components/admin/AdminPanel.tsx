@@ -1,40 +1,50 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import toast from "react-hot-toast";
 import "./AdminPanel.scss";
-import { enabledUsersReq, users } from "../../server/server";
+import {
+  deleteOwnKeyReq,
+  enabledUsersReq,
+  selectMonitoringKeyReq,
+  users,
+  type AdminPanelData,
+  type AdminUser,
+} from "../../server/server";
+import ConfirmationModal from "../logoutModal/LogoutModal";
 
-interface User {
-  id: number;
-  username: string;
-  role: string;
-  email: string;
-  enabled: boolean;
-}
 const AdminPanel = () => {
   const [keyValue, setKeyValue] = useState("");
   const [search, setSearch] = useState("");
-  const [enabledUsers, setEnabledUsers] = useState<number[]>([]);
-  const [mockUsers, setMockUsers] = useState<User[]>([]);
+  const [enabledUsers, setEnabledUsers] = useState<AdminUser["id"][]>([]);
+  const [panel, setPanel] = useState<AdminPanelData | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const fetched = useRef(false);
+
+  const updatePanel = useCallback((data: AdminPanelData) => {
+    setPanel(data);
+    setKeyValue(data.key ?? "");
+    setEnabledUsers(data.users.filter((user) => user.enabled).map((user) => user.id));
+  }, []);
 
   useEffect(() => {
     if (fetched.current) return;
     fetched.current = true;
 
-    users().then((data) => setMockUsers(data));
-  }, []);
+    users().then((data) => {
+      if (data) updatePanel(data);
+    });
+  }, [updatePanel]);
 
-  useEffect(() => {
-    const enabled = mockUsers.filter((user) => user.enabled).map((u) => u.id);
-    setEnabledUsers(enabled);
-  }, [mockUsers]);
-  
-  const filteredUsers = useMemo(() => { 
-    return mockUsers.filter((user: User) => 
+  const filteredUsers = useMemo(() => {
+    return (panel?.users ?? []).filter((user) =>
       user.username.includes(search.toLowerCase())
-    ); 
-  }, [search, mockUsers]);
+    );
+  }, [search, panel]);
+
+  const canSave = panel !== null && !!keyValue.trim() && !isUpdating;
   
-  const toggleUser = (id: number) => {
+  const toggleUser = (id: AdminUser["id"]) => {
     setEnabledUsers((prev) =>
       prev.includes(id)
         ? prev.filter((userId) => userId !== id)
@@ -42,8 +52,48 @@ const AdminPanel = () => {
     );
   };
 
-  const handleSubmit = () => {
-    enabledUsersReq(keyValue, enabledUsers);
+  const handleSubmit = async () => {
+    if (!canSave) return;
+    setIsUpdating(true);
+    try {
+      const data = await enabledUsersReq(keyValue, enabledUsers);
+      updatePanel(data);
+      toast.success(data.message);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleSelectMonitoringKey = async (keyId: string) => {
+    if (!panel || panel.keyId || isUpdating) return;
+    setIsUpdating(true);
+    try {
+      const selection = await selectMonitoringKeyReq(keyId || null);
+      setPanel({ ...panel, ...selection });
+      toast.success(keyId ? "Clave de monitoría seleccionada" : "Selección eliminada");
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!panel?.keyId || isUpdating) return;
+    setIsUpdating(true);
+    setDeleteError(null);
+    try {
+      const data = await deleteOwnKeyReq(panel.keyId);
+      updatePanel(data);
+      setShowDelete(false);
+      toast.success(data.message);
+    } catch (error) {
+      setDeleteError((error as Error).message);
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   return (
@@ -57,14 +107,54 @@ const AdminPanel = () => {
           </div>
 
         <div className="input-group">
-          <label>Ingresar clave</label>
-
-          <input
-            type="text"
-            placeholder="argentina-berazategui-sur-red"
-            value={keyValue}
-            onChange={(e) => setKeyValue(e.target.value)}
-          />
+          <label htmlFor="admin-key">Ingresar clave</label>
+          <div className="key-input-row">
+            <input
+              id="admin-key"
+              type="text"
+              placeholder="Ingresá una clave"
+              value={keyValue}
+              disabled={!panel || isUpdating}
+              onChange={(e) => setKeyValue(e.target.value)}
+            />
+            <button
+              type="button"
+              className="delete-key-btn"
+              aria-label="Eliminar clave propia"
+              title="Eliminar clave propia"
+              disabled={!panel?.keyId || isUpdating}
+              onClick={() => {
+                setDeleteError(null);
+                setShowDelete(true);
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7" />
+              </svg>
+            </button>
+          </div>
+          {panel && !panel.keyId && (
+            <>
+              <label htmlFor="monitoring-key">Usar otra clave para monitoría</label>
+              <select
+                id="monitoring-key"
+                value={panel.selectedMonitoringKeyId ?? ""}
+                disabled={isUpdating || panel.monitoringKeys.length === 0}
+                onChange={(e) => handleSelectMonitoringKey(e.target.value)}
+              >
+                <option value="">
+                  {panel.monitoringKeys.length ? "Sin seleccionar" : "No hay claves disponibles"}
+                </option>
+                {panel.monitoringKeys.map(({ id, username }) => (
+                  <option key={id} value={id}>
+                    {panel.monitoringKeys.some((key) => key.username === username && key.id !== id)
+                      ? `${username} (clave ${id})`
+                      : username}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
         <div className="admin-panel__list">
           <div className="input-group">
@@ -92,6 +182,7 @@ const AdminPanel = () => {
                   <input
                     type="checkbox"
                     checked={enabledUsers.includes(user.id)}
+                    disabled={!canSave}
                     onChange={() => toggleUser(user.id)}
                   />
                   <span className="slider"></span>
@@ -102,10 +193,19 @@ const AdminPanel = () => {
         </div>
       </div>
       <div className="container-btn">
-          <button className="save-btn" onClick={handleSubmit}>
+          <button className="save-btn" onClick={handleSubmit} disabled={!canSave}>
             Guardar datos
           </button>
         </div>
+      <ConfirmationModal
+        isOpen={showDelete}
+        onClose={() => setShowDelete(false)}
+        onConfirm={handleDelete}
+        message="¿Querés eliminar tu clave? Los técnicos que la tienen asignada van a perder el acceso."
+        confirmLabel="Eliminar clave"
+        isPending={isUpdating}
+        error={deleteError}
+      />
     </section>
   );
 };

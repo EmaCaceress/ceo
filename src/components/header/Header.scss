@@ -1,62 +1,200 @@
 @use '../../styles/variables' as *;
 @use '../../styles/mixins' as *;
-@use "sass:color";
+@use 'sass:color';
+
 .header {
   position: sticky;
-  top: 0px;
+  top: 0;
   z-index: 5;
   @include box-shadow(lg);
-  .navbar{
-    @include box-shadow(md);
-    background-color: $color-bg-soft;
+
+  .navbar {
     position: relative;
     z-index: 5;
     @include flex(row, space-between, center);
+    @include box-shadow(md);
     height: 60px;
-    padding: 0.5rem 0.8rem 0.5rem 0.4rem;
-    width: 100%;
-    gap:$space-md;
-    img{
-      height: 100%;
-      cursor: pointer;
-      display: block;
+    padding-inline: 0.4rem 0.8rem;
+    background-color: $color-bg-soft;
+
+    .logo {
+      width: 60px;
+      height: 60px;
       padding: $space-xs;
-      &:nth-child(1){
-        border-radius: $radius-full;
-      }
+      border-radius: $radius-full;
     }
   }
-  
+
+  .navbar__actions {
+    display: flex;
+    align-items: center;
+    gap: $space-xs;
+  }
+
+  .navbar__button {
+    position: relative;
+    @include flex(row, center, center);
+    width: 44px;
+    height: 44px;
+    border-radius: $radius-md;
+    color: $color-text;
+
+    img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+    }
+
+    &[aria-expanded="true"] img {
+      width: 28px;
+      height: 28px;
+    }
+
+    @include hover {
+      background-color: rgba($color-primary, 0.1);
+    }
+  }
+
+  .navbar__bell-icon {
+    fill: #000;
+    stroke: #000;
+  }
+
+  .navbar__bell--unread .navbar__bell-icon {
+    fill: $color-error;
+  }
+
+  .navbar__badge {
+    position: absolute;
+    inset-block-start: -4px;
+    inset-inline-end: -4px;
+    min-width: 1.125rem;
+    padding-inline: $space-xs;
+    border-radius: $radius-full;
+    background: color.adjust($color-error, $lightness: -14%);
+    color: white;
+    font-size: $font-size-xs;
+    font-weight: 700;
+  }
+
   .ocultable-list {
     @include box-shadow(lg);
     display: flex;
     flex-direction: column;
-    gap: $space-md;
-    z-index: 1;
+    gap: $space-sm;
+    z-index: 2;
     font-size: $font-size-lg;
     font-weight: 500;
     width: 100%;
     position: absolute;
-    transition: all 0s ease-in-out;
+    top: 60px;
+    inset-inline-end: 0;
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: $space-lg $space-md;
     background-color: $color-bg-soft;
-    .ocultable-list__close{
+
+    &[hidden] {
+      display: none;
+    }
+
+    a,
+    .ocultable-list__close {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .ocultable-list__close {
+      justify-content: center;
       background-color: $color-error;
       color: white;
       padding: $space-sm;
       border-radius: $radius-sm;
-      text-align: center;
-       &:hover{
+
+      @include hover {
         background-color: color.adjust($color-error, $lightness: -10%);
-       }
+      }
     }
   }
-}
-.ocultable-black{
-  background-color: rgba(0, 0, 0, 0.5);
-  position: absolute;
-  z-index: 1;
-  top: 0px;
-  height: 100vh;
-  width: 100%;
+
+  .ocultable-black {
+    background-color: rgba(0, 0, 0, 0.5);
+    position: fixed;
+    inset: 60px 0 0;
+    z-index: 1;
+  }
+
+  .navbar__notification-list {
+    display: grid;
+    gap: $space-sm;
+  }
+
+  .navbar__notification {
+    display: grid;
+    gap: $space-xs;
+    width: 100%;
+    padding: $space-sm $space-md;
+    border: 1px solid $color-border;
+    border-inline-start: 4px solid transparent;
+    border-radius: $radius-md;
+    background: $color-bg;
+    text-align: start;
+    overflow-wrap: anywhere;
+
+    @include hover {
+      border-color: $color-primary;
+    }
+  }
+
+  .navbar__notification--unread {
+    border-inline-start-color: $color-primary;
+    background: rgba($color-primary, 0.08);
+    font-weight: 700;
+  }
+
+  .navbar__notification-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .navbar__notification-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: $space-sm;
+    color: $color-text-muted;
+    font-size: $font-size-sm;
+  }
+
+  .navbar__notification-error {
+    color: color.adjust($color-error, $lightness: -14%);
+  }
+
+  @include respond-from($bp-tablet) {
+    .navbar {
+      padding-inline: $space-lg;
+    }
+
+    .ocultable-list {
+      inset-inline-end: $space-lg;
+      width: 22rem;
+      border-radius: 0 0 $radius-lg $radius-lg;
+    }
+  }
+
+  @include respond-from($bp-desktop) {
+    --navbar-gutter: max(#{$space-xl}, calc((100% - 75rem) / 2));
+
+    .navbar {
+      padding-inline: var(--navbar-gutter);
+    }
+
+    .ocultable-list {
+      inset-inline-end: var(--navbar-gutter);
+    }
+  }
 }

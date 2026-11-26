@@ -70,6 +70,12 @@
   }
 }
 
+@mixin respond-from($width) {
+  @media (min-width: $width) {
+    @content;
+  }
+}
+
 /* =========================
    HOVER (DESKTOP ONLY)
 ========================= */
@@ -92,4 +98,4 @@
   } @else if $level == lg {
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   }
-} 
+}

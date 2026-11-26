@@ -68,6 +68,9 @@ $bp-md: 768px;
 $bp-lg: 1024px;
 $bp-xl: 1280px;
 
+$bp-tablet: $bp-md + 1px;
+$bp-desktop: $bp-lg + 1px;
+
 /* =========================
    Z-INDEX
 ========================= */

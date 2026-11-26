@@ -39,7 +39,10 @@ export const validatedOutput = (server : Status, msj: string) => {
         toast.error("Credenciales incorrectas");
         window.location.href = "/";
         return false;  
-    } else if (server.status === 500) {
+    } else if (server.status === 503) {
+        toast.error("Servicio no disponible");
+        return false;
+    } else if (!server.ok) {
         toast.error("Error en el servidor, intenta nuevamente más tarde");
         return false;
     } else {

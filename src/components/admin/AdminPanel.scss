@@ -45,7 +45,9 @@
       font-weight: 600;
     }
 
-    input {
+    input,
+    select,
+    textarea {
       width: 100%;
       height: 48px;
       border: 1px solid $color-border;
@@ -61,6 +63,43 @@
         border-color: $color-primary;
         box-shadow: 0 0 0 3px rgba($color-primary, 0.12);
       }
+    }
+  }
+
+  .key-input-row {
+    @include flex(row, flex-start, center, $space-sm);
+
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .delete-key-btn,
+  .admin-notifications__delete {
+    @include flex(row, center, center);
+    flex: 0 0 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $color-bg;
+    color: $color-text;
+    cursor: pointer;
+
+    &:hover:enabled {
+      border-color: $color-primary;
+      color: $color-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-primary;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
   }
 
@@ -160,6 +199,12 @@
   .switch input:checked + .slider::before {
     transform: translateX(22px);
   }
+
+  .switch input:disabled + .slider {
+    opacity: 0.65;
+    cursor: default;
+  }
+
   .container-btn {
     display: flex;
     justify-content: center;
@@ -185,7 +230,196 @@
       @include hover {
         background: $color-primary-dark;
       }
+
+      &:disabled {
+        opacity: 0.65;
+        cursor: default;
+      }
     }
   
   } 
+}
+
+@include respond-from($bp-tablet) {
+  .admin-panel {
+    padding: $space-lg;
+    gap: $space-lg;
+
+    .admin-card,
+    .container-btn {
+      max-width: 75rem;
+      border: 1px solid $color-border;
+      border-radius: $radius-lg;
+      background: $color-bg;
+      @include box-shadow(md);
+    }
+
+    .admin-card {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: $space-lg;
+      padding: $space-lg;
+    }
+
+    .heading,
+    .users-list {
+      grid-column: 1 / -1;
+    }
+
+    .admin-panel__list {
+      display: contents;
+    }
+
+    .heading,
+    .input-group {
+      margin-bottom: 0;
+    }
+
+    .users-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow: visible;
+    }
+
+    .user-item {
+      gap: $space-md;
+    }
+
+    .user-info span,
+    .user-info small {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .switch {
+      flex-shrink: 0;
+    }
+
+    .container-btn {
+      justify-content: flex-end;
+      padding: $space-sm $space-lg;
+      z-index: 1;
+
+      .save-btn {
+        width: auto;
+        min-width: 11rem;
+        padding-inline: $space-lg;
+      }
+    }
+  }
+}
+
+@include respond-from($bp-desktop) {
+  .admin-panel {
+    padding: $space-xl;
+
+    .admin-card {
+      padding: $space-xl;
+      column-gap: $space-xl;
+    }
+
+    .input-group {
+      max-width: 30rem;
+    }
+
+    .users-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .switch input:focus-visible + .slider {
+      outline: 2px solid $color-primary;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.admin-panel.admin-notifications {
+  gap: $space-lg;
+
+  .admin-card {
+    display: block;
+  }
+
+  .heading {
+    margin-bottom: $space-md;
+  }
+
+  .input-group {
+    max-width: none;
+    margin-bottom: $space-md;
+
+    textarea {
+      height: auto;
+      min-height: 10rem;
+      padding: $space-sm $space-md;
+      resize: vertical;
+    }
+  }
+
+  .container-btn {
+    position: static;
+    justify-content: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+
+    .save-btn {
+      width: 100%;
+    }
+  }
+
+  .admin-notifications__history ul {
+    display: grid;
+    gap: $space-md;
+  }
+
+  .user-item {
+    display: grid;
+    gap: $space-sm;
+    overflow-wrap: anywhere;
+    transform: none;
+  }
+
+  .admin-notifications__item-header {
+    @include flex(row, space-between, center, $space-sm);
+
+    h3 {
+      min-width: 0;
+    }
+  }
+
+  .admin-notifications__delete {
+    flex-basis: 44px;
+    height: 44px;
+  }
+
+  .logout-modal h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-notifications__description {
+    white-space: pre-wrap;
+  }
+
+  .admin-notifications__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: $space-md;
+    color: $color-text-muted;
+    font-size: $font-size-sm;
+  }
+
+  .admin-notifications__error {
+    color: $color-error;
+    margin-bottom: $space-sm;
+  }
+
+  @include respond-from($bp-tablet) {
+    .container-btn .save-btn {
+      width: auto;
+    }
+  }
 }

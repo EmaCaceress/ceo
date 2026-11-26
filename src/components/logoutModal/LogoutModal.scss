@@ -35,6 +35,10 @@
       margin-bottom: $space-xl;
       line-height: 1.5;
     }
+
+    .logout-modal-error {
+      color: $color-error;
+    }
   }
 
   .logout-modal-buttons {
@@ -59,6 +63,11 @@
       cursor: pointer;
 
       @include transition(all);
+
+      &:disabled {
+        opacity: 0.65;
+        cursor: default;
+      }
 
       @include respond(sm) {
         width: 100%;

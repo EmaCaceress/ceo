@@ -14,7 +14,7 @@ type User = {
 
 type AuthContextType = {
     user: User | null;
-    getRoleFromToken: () => Promise<string>;
+    getRoleFromToken: () => Promise<string | null>;
     login: (userData: User) => void;
     logout: () => void;
 };

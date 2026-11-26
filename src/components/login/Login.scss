@@ -65,3 +65,19 @@
     }
   }
 }
+
+@include respond-from($bp-tablet) {
+  .login-container {
+    min-height: 100dvh;
+    height: auto;
+    padding: $space-xl;
+
+    form {
+      max-width: 30rem;
+      height: auto;
+      max-height: none;
+      padding: 3rem;
+      border-radius: $radius-lg;
+    }
+  }
+}

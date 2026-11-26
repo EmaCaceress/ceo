@@ -204,5 +204,131 @@
       z-index: 2;
       pointer-events: none;
     }
+
+    .capture-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.95);
+      display: flex;
+      justify-content: center;
+      align-items: end;
+      padding: $space-xl;
+      z-index: 9999;
+      width: 100vw;
+      height: 100vh;
+
+      &__image {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 100vh;
+        height: 100vw;
+        object-fit: contain;
+        transform: translate(-50%, -50%) rotate(90deg);
+        max-width: none;
+        z-index: -1;
+      }
+    }
+
+    .containerButtons--overlay {
+      position: relative;
+      bottom: 55px;
+
+      .refresh, .download img, .expand {
+        rotate: 90deg;
+      }
+    }
+  }
+}
+
+@include respond-from($bp-tablet) {
+  .capturer-container {
+    .content {
+      max-width: 60rem;
+      margin-inline: auto;
+      padding: $space-lg;
+      gap: $space-lg;
+
+      .heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+        column-gap: $space-lg;
+      }
+
+      .search {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        margin-bottom: 0;
+      }
+
+      .input-group {
+        min-width: 0;
+      }
+    }
+
+    .config-section {
+      padding: $space-lg;
+      border: 1px solid $color-border;
+      border-radius: $radius-lg;
+      background: $color-bg;
+    }
+
+    .select, .containerButtons {
+      max-width: 24rem;
+      margin-inline: auto;
+    }
+
+    .image-wrapper {
+      padding: $space-md;
+
+      .capture-overlay {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        justify-content: stretch;
+        align-items: stretch;
+        gap: $space-md;
+        padding: $space-lg;
+        width: auto;
+        height: auto;
+
+        &__image {
+          position: static;
+          width: 100%;
+          height: 100%;
+          transform: none;
+          z-index: auto;
+        }
+      }
+
+      .containerButtons--overlay {
+        bottom: auto;
+        width: min(100%, 24rem);
+        margin-top: 0;
+
+        .refresh, .download img, .expand {
+          rotate: none;
+        }
+      }
+    }
+  }
+}
+
+@include respond-from($bp-desktop) {
+  .capturer-container .content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+    max-width: 75rem;
+    padding: $space-xl;
+
+    .heading {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr) 17rem;
+    }
+
+    .config-section__options {
+      flex-direction: column;
+    }
   }
 }

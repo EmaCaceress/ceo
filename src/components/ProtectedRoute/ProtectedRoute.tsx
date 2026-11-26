@@ -1,39 +1,25 @@
 import { Navigate } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
-import type { ReactNode } from "react";
-import { getToken } from "../../server/server";
+import { useEffect, useState, type ReactNode } from "react";
+import { getRole } from "../../server/server";
 
 type ProtectedRouteProps = {
-    children: ReactNode;
-  };
+  children: (role: string) => ReactNode;
+};
 
-export const ProtectedRoute = ({ children } : ProtectedRouteProps ) => {
-const [isValid, setIsValid] = useState<boolean | null>(null); // null = cargando
-    const token = localStorage.getItem("token");
-    const hasRun = useRef(false);
-    useEffect(() => {
-        if (hasRun.current) return;
-        hasRun.current = true;
-      
-        const verify = async () => {
-            if (!token) {
-                setIsValid(false);
-                return;
-            }
-            const tokenVerified = await getToken(token);
-            setIsValid(tokenVerified);
-        };
+export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
+  const token = localStorage.getItem("token");
+  const [session, setSession] = useState<{ token: string | null; role: string | null }>();
 
-        verify();
-    }, [token]);
+  useEffect(() => {
+    let active = true;
+    getRole(token).then((role) => {
+      if (active) setSession({ token, role });
+    });
+    return () => { active = false; };
+  }, [token]);
 
-    // ⏳ mientras verifica
-    if (isValid === null) return <p>Verificando...</p>;
-
-    // ❌ token inválido
-    if (!isValid){
-        return <Navigate to="/" replace/>;
-    }else {
-        return children;
-    }
-}
+  if (!token) return <Navigate to="/" replace />;
+  if (session?.token !== token) return <p>Verificando...</p>;
+  if (!session.role) return <Navigate to="/" replace />;
+  return children(session.role);
+};

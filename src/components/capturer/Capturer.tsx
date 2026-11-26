@@ -83,7 +83,7 @@ const Capturer: React.FC = () => {
         }; 
     
         const IMG: string | null = await refresh(preload);
-        setImage(IMG ? `${IMG}?t=${Date.now()}` : refreshIcon); // Agrega un timestamp para evitar caché
+        setImage(IMG && !IMG.startsWith("data:") ? `${IMG}?t=${Date.now()}` : IMG || refreshIcon);
         setRefreshDisable(false);
     };
     const createSession = async (identify : string | number) =>{
@@ -160,39 +160,16 @@ const Capturer: React.FC = () => {
                                 </div>
         
                                 {expand && (
-                                    <div
-                                    style={{
-                                        position: "fixed",
-                                        inset: 0,
-                                        background: "rgba(0,0,0,0.95)",
-                                        display: "flex",
-                                        justifyContent: "center",
-                                        alignItems: "end",
-                                        padding: "2rem",
-                                        zIndex: 9999,
-                                        width: "100vw",
-                                        height: "100vh",
-                                    }}
-                                    >
+                                    <div className="capture-overlay">
                                         <img
+                                            className="capture-overlay__image"
                                             src={image || undefined}
                                             alt=""
-                                            style={{
-                                                position: "absolute",
-                                                top: "50%",
-                                                left: "50%",
-                                                width: "100vh",
-                                                height: "100vw",
-                                                objectFit: "contain",
-                                                transform: "translate(-50%, -50%) rotate(90deg)",
-                                                maxWidth: "none",
-                                                zIndex: -1,
-                                            }}
                                         />
-                                        <div className="containerButtons" style={{position: "relative", bottom: "55px"}}>
-                                            <button id="btnRefresh" className="refresh" disabled={refreshDisable} onClick={() => fetchAndSetImage()} style={{rotate: "90deg"}}><ResetIcon className="containerButtons__img" /></button>
-                                            <button id="btnDownload" className="download" onClick={()=>downloadImage()}><img className="containerButtons__img" src={downloadButton} style={{rotate: "90deg"}}/></button>
-                                            <button id="btnExpand" className="expand" onClick={()=>setExpand(false)} style={{rotate: "90deg"}}><MinimizeIcon className="containerButtons__img"/></button>
+                                        <div className="containerButtons containerButtons--overlay">
+                                            <button id="btnRefresh" className="refresh" disabled={refreshDisable} onClick={() => fetchAndSetImage()}><ResetIcon className="containerButtons__img" /></button>
+                                            <button id="btnDownload" className="download" onClick={()=>downloadImage()}><img className="containerButtons__img" src={downloadButton}/></button>
+                                            <button id="btnExpand" className="expand" onClick={()=>setExpand(false)}><MinimizeIcon className="containerButtons__img"/></button>
                                         </div>
                                     </div>
                                 )}

@@ -1,8 +1,17 @@
 import { validatedInput, validatedOutput } from "../components/validated/Validated";
+import toast from "react-hot-toast";
 import { decodeHeatmap } from "../components/capturer/heatmapDecoder";
 import type { DecodedHeatmap } from "../components/capturer/heatmapDecoder";
 
-const server_url : string = import.meta.env.VITE_SERVER || "http://localhost:4000";  // 
+const server_url : string = "http://localhost:4000";  // import.meta.env.VITE_SERVER ||
+
+function validatedMonitoringOutput(response: Response, message: string, data: unknown) {
+    if (response.status === 409 && data && typeof data === "object" && "error" in data && typeof data.error === "string") {
+        toast.error(data.error);
+        return false;
+    }
+    return validatedOutput(response, message);
+}
 
 //--------------------------------------------------------------
 // Funciones para administrar la autenticación y autorización de usuarios
@@ -26,7 +35,8 @@ export async function generatedToken(username: string, password: string) {
     }
 }
 
-export async function getRole(token: string | null) {
+export async function getRole(token: string | null): Promise<string | null> {
+    if (!token) return null;
     try {
         const reqToken = await fetch(server_url + "/auth/verify", {
             method: "GET",
@@ -37,16 +47,14 @@ export async function getRole(token: string | null) {
 
         const data = await reqToken.json();
 
-        if(reqToken.status === 401 && !data.token) {
+        if (reqToken.status === 401 && localStorage.getItem("token") === token) {
             localStorage.removeItem("token");
             localStorage.removeItem("username");
-            return false;
         }
-        else{
-            return data.role;
-        }
+        return reqToken.ok && data.token === token && typeof data.role === "string" ? data.role : null;
     } catch {
         console.log("Error al validar el token");
+        return null;
     }
 }
 
@@ -88,7 +96,7 @@ export async function refresh (preload: { nodo: string, frecuency: string}) {
         });
         const imgReq = await reqImage.json();
         const imgUrl = imgReq.url;
-        if(!validatedOutput(reqImage, "Refresco completado")) return false;
+        if(!validatedMonitoringOutput(reqImage, "Refresco completado", imgReq)) return false;
         return imgUrl;
     } catch {
       console.log("Error al actualizar la gráfica");
@@ -113,7 +121,7 @@ export async function getSession(preload: { nodo: string; username: string; tipo
         });
         const jSession = await reqSession.json();
         const session = jSession;
-        if (!validatedOutput(reqSession, "Sesion obtenida")) return false;
+        if (!validatedMonitoringOutput(reqSession, "Sesion obtenida", jSession)) return false;
         return session;
     } catch {
         console.log("Error al actualizar la gráfica");
@@ -165,8 +173,8 @@ function parseRphyPoll(json: any): RphySample {
     return { kind: "rphy", freqs, values: json.liveMaxTrace, heatmap: decoded };
 }
 
-const fetchLive = async (seq : number) => {
-    const reqPoll = await fetch(server_url + `/monitoring/live`, {
+const fetchLive = (seq : number) => {
+    return fetch(server_url + `/monitoring/live`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token")}` },
         body: JSON.stringify({
@@ -175,28 +183,24 @@ const fetchLive = async (seq : number) => {
             sequencenumber: seq
         })
     });
-    const json = await reqPoll.json();
-    if(!reqPoll.ok) return false;
-    return json;
 }
 
 export async function pollLive(seq: number, createSession: (nodo: string) => Promise<void>): Promise<LiveSample | false> {
     try {
-        let json = await fetchLive(seq);
+        let response = await fetchLive(seq);
 
-        if (!json) {
-            console.log("Sesion invalida, recreando...");
+        if (response.status === 404) {
             localStorage.removeItem("sessionId");
             const nodo = localStorage.getItem("nodo");
-            await createSession(nodo || "undefined");   // ✅ esperamos que termine
-            json = await fetchLive(seq);                // ✅ esperamos el resultado real
-
-            if (!json) {
-                // Ya reintentamos con sesión nueva y sigue fallando:
-                // recién ACA es un fallo real (server caído, nodo inválido, etc)
-                return false;
-            }
+            await createSession(nodo || "undefined");
+            response = await fetchLive(seq);
         }
+
+        if (!response.ok) {
+            validatedMonitoringOutput(response, "", await response.json().catch(() => null));
+            return false;
+        }
+        const json = await response.json();
 
         if (json.status !== 0) {
             console.log("El equipo devolvió status:", json.status);
@@ -253,7 +257,7 @@ export async function refreshMonitoring (preload: { nodo: string}) {
         });
         const data = await reqData.json();
         console.log(data);
-        if(!validatedOutput(reqData, "Refresco completado")) return false;
+        if(!validatedMonitoringOutput(reqData, "Refresco completado", data)) return false;
         return data;
     } catch {
       console.log("Error al actualizar la monitoria del nodo");
@@ -274,7 +278,7 @@ export async function refreshSuscribers (preload: { nodo: string }) {
         });
         const data = await reqData.json();
         console.log(data);
-        if(!validatedOutput(reqData, "Refresco completado")) return false;
+        if(!validatedMonitoringOutput(reqData, "Refresco completado", data)) return false;
         return data;
     } catch {
       console.log("Error al actualizar la monitoria del nodo");
@@ -286,34 +290,125 @@ export async function refreshSuscribers (preload: { nodo: string }) {
 // Funciones para administrar usuarios, solo accesibles para el admin
 //--------------------------------------------------------------
 
+export interface AdminUser {
+    id: number | string;
+    username: string;
+    role: string;
+    enabled: boolean;
+}
+
+export interface AdminPanelData {
+    users: AdminUser[];
+    key: string | null;
+    keyId: string | null;
+    monitoringKeys: { id: string; username: string }[];
+    selectedMonitoringKeyId: string | null;
+}
+
 export async function users () {
     try {
         const reqUsers = await fetch(server_url + "/admin/users", {
             method: "GET",
             headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token")}` }
         });
-        const userReq = await reqUsers.json();
-        const users = userReq.users;
-        if(!validatedOutput(users, "Usuarios obtenidos")) return false;
-        return users;
+        if (!validatedOutput(reqUsers, "Usuarios obtenidos")) return false;
+        const data: AdminPanelData = await reqUsers.json();
+        return data;
     } catch {
         console.log("Error al obtener los usuarios");
     }
 };
 
-export async function enabledUsersReq(key: string, enabledUsers: number[]) {
-    try {
-        const preload = { key, enabledUsers };
-        if(validatedInput(preload)) return false;
-        const reqPushKey = await fetch(server_url + "/admin/enabledUsers", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token")}` },
-            body: JSON.stringify({ key, enabledUsers })
-        });
-        
-        if(!validatedOutput(reqPushKey, "Datos guardados correctamente")) return false;
-        return true;
-    } catch {
-        console.log("Error al cargar los usuarios");
+export class ApiError extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
     }
+}
+
+async function requestJson<T>(path: string, errorMessage: string, options: RequestInit = {}): Promise<T> {
+    const response = await fetch(server_url + path, {
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token")}` },
+        ...options,
+    }).catch(() => {
+        throw new Error(errorMessage);
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+        throw new ApiError(typeof data?.error === "string" ? data.error : errorMessage, response.status);
+    }
+    return data;
+}
+
+export async function enabledUsersReq(key: string, enabledUsers: AdminUser["id"][]) {
+    return requestJson<AdminPanelData & { message: string }>(
+        "/admin/enabledUsers", "No se pudieron guardar los datos", {
+            method: "POST", body: JSON.stringify({ key: key.trim(), enabledUsers }),
+        }
+    );
+}
+
+export async function selectMonitoringKeyReq(keyId: string | null) {
+    return requestJson<Pick<AdminPanelData, "selectedMonitoringKeyId">>(
+        "/admin/monitoring-key", "No se pudo cambiar la clave de monitoría", {
+            method: "PUT", body: JSON.stringify({ keyId }),
+        }
+    );
+}
+
+export async function deleteOwnKeyReq(keyId: string) {
+    return requestJson<AdminPanelData & { message: string }>(
+        `/admin/key/${encodeURIComponent(keyId)}`, "No se pudo eliminar la clave", { method: "DELETE" }
+    );
 };
+
+export interface NotificationSummary {
+    id: string;
+    title: string;
+    publishedAt: string;
+    publisherName: string;
+}
+
+export interface PublishedNotification extends NotificationSummary {
+    description: string;
+}
+
+export interface RecentNotification extends NotificationSummary {
+    expiresAt: string;
+    read: boolean;
+}
+
+export function getRecentNotifications(signal: AbortSignal) {
+    return requestJson<{ notifications: RecentNotification[]; serverTime: number }>(
+        "/notifications", "No se pudieron cargar las notificaciones", { signal }
+    );
+}
+
+export function readNotification(id: string) {
+    return requestJson<PublishedNotification>(
+        `/notifications/${encodeURIComponent(id)}/read`, "No se pudo abrir la notificación", { method: "PUT" }
+    );
+}
+
+export function getNotificationHistory(signal: AbortSignal) {
+    return requestJson<PublishedNotification[]>(
+        "/admin/notifications", "No se pudo cargar el historial de notificaciones", { signal }
+    );
+}
+
+export function publishNotification(title: string, description: string) {
+    return requestJson<PublishedNotification>(
+        "/admin/notifications", "No se pudo publicar la notificación", {
+            method: "POST", body: JSON.stringify({ title, description }),
+        }
+    );
+}
+
+export function deleteNotification(id: string) {
+    return requestJson<{ message: string }>(
+        `/admin/notifications/${encodeURIComponent(id)}`, "No se pudo eliminar la notificación", { method: "DELETE" }
+    );
+}
